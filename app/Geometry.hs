@@ -111,10 +111,7 @@ genTriangleTask g0 =
       (tri, _) = go g1
    in tri
 
-
-
 -- Circle
-
 
 data Circle = Circle
   { radius :: Integer,
@@ -130,19 +127,20 @@ genCircleTask g rRange pi' =
       lengthC' = 2 * pi' * (fromInteger r)
    in Circle r area' lengthC'
 
--- Circle templates
-
-circleTemplate1 :: String
-circleTemplate1 = "Given a circle, find the radius if the area is equal to "
-
-circleTemplate2 :: String
-circleTemplate2 = "Given a circle, find the area if the radius is equal to "
-
 circleTaskToString :: Circle -> Int -> String
-circleTaskToString circle 1 = circleTemplate1 ++ (show . area $ circle)
-circleTaskToString circle 2 = circleTemplate2 ++ (show . radius $ circle)
-
-circleTaskToString _ _  = error "unknown circle task template"  
+circleTaskToString c n = case n of
+  1 -> mk "radius"  "area"   (area c)
+  2 -> mk "area"    "radius" (radius c)
+  3 -> mk "length"  "radius" (radius c)
+  4 -> mk "length"  "area"   (area c)
+  5 -> mk "area"    "length" (lengthC c)
+  6 -> mk "radius"  "length" (lengthC c)
+  _ -> error "unknown circle task template"
+  where
+    mk what given val =
+      "Given a circle, find the " ++ what ++
+      " if the " ++ given ++ " is equal to " ++ show val ++
+      " and pi is equal to 3.14"
 
 data Rectangle = Rectangle
   { rectangleA :: Int,
