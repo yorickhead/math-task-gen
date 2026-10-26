@@ -142,8 +142,15 @@ circleTaskToString c n = case n of
       " if the " ++ given ++ " is equal to " ++ show val ++
       " and pi is equal to 3.14"
 
+
+-- Rectangle
+
 data Rectangle = Rectangle
   { rectangleA :: Int,
     rectangleB :: Int,
-    rectangleD :: Int
+    rectangleD :: Int,
+    rectangleArea :: Int
   }
+
+genRectangleTask :: StdGen -> Int -> Int -> Rectangle
+genRectangleTask g maxAbsA maxAbsB = 
