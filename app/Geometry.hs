@@ -148,9 +148,31 @@ circleTaskToString c n = case n of
 data Rectangle = Rectangle
   { rectangleA :: Int,
     rectangleB :: Int,
-    rectangleD :: Int,
+    rectangleDSquared :: Int,
     rectangleArea :: Int
   }
 
 genRectangleTask :: StdGen -> Int -> Int -> Rectangle
 genRectangleTask g maxAbsA maxAbsB = 
+  let (a', g1) = randomR (-maxAbsA, maxAbsA) g
+      (b', _) = randomR (-maxAbsB, maxAbsB) g1
+      d = (a'*a') + (b'*b')
+      area' = a' * b'
+  in
+      Rectangle a' b' d area'
+
+rectangleTaskToString :: Rectangle -> Int -> String
+rectangleTaskToString r n = case n of
+  1 -> mk "area" "a" "b" (rectangleA r) (rectangleB r)
+  2 -> mk "d squared" "a" "b" (rectangleA r) (rectangleB r) 
+  3 -> mk "b" "area" "a" (rectangleArea r) (rectangleA r)
+  4 -> mk "a" "area" "b" (rectangleArea r) (rectangleB r)
+  5 -> mk "b" "d squared" "a" (rectangleDSquared r) (rectangleA r) 
+  6 -> mk "radius"  "length" (lengthC c)
+  _ -> error "unknown circle task template"
+  where
+    mk what given1 given2 val1 val2 =
+      "Given a circle, find the " ++ what ++
+      " if the " ++ given1 ++ " is equal to " ++ show val1 ++
+      " and the " ++ given2 ++ " is equal to " ++ show val2
+  
