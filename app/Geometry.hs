@@ -168,7 +168,7 @@ rectangleTaskToString r n = case n of
   3 -> mk "b" "area" "a" (rectangleArea r) (rectangleA r)
   4 -> mk "a" "area" "b" (rectangleArea r) (rectangleB r)
   5 -> mk "b" "d squared" "a" (rectangleDSquared r) (rectangleA r) 
-  6 -> mk "radius"  "length" (lengthC c)
+  6 -> mk "a" "d squared" "b" (rectangleDSquared r) (rectangleB r)
   _ -> error "unknown circle task template"
   where
     mk what given1 given2 val1 val2 =
@@ -176,3 +176,22 @@ rectangleTaskToString r n = case n of
       " if the " ++ given1 ++ " is equal to " ++ show val1 ++
       " and the " ++ given2 ++ " is equal to " ++ show val2
   
+data Trapezoid = Trapezoid
+  { trapezoidMidLine :: Float,
+    trapezoidA :: Int,
+    trapezoidB :: Int,
+
+    trapezoidH :: Int
+  }
+
+  
+genTrapezoidTask :: StdGen -> Int -> Int -> Int -> Trapezoid
+genTrapezoidTask g maxA maxB maxD = 
+  let
+    (a, g1) = randomR (0, maxA) g
+    (b, g2) = randomR (0, maxB) g1
+    (h, g3) = randomR (0, maxD) g2
+
+    mdLine = (((fromIntegral a)+(fromIntegral b))/2)
+  in
+    Trapezoid mdLine a b h 
