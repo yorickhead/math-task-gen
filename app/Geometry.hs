@@ -11,8 +11,7 @@ data Triangle = Triangle
     al :: Float,
     bl :: Float,
     cl :: Float,
-    s :: Float,
-    unknownX :: (Float, Float, Float)
+    s :: Float
   }
   deriving (Show)
 
@@ -29,13 +28,6 @@ toRad x = x * pi / 180
 toDeg :: Float -> Float
 toDeg x = x * 180 / pi
 
-checkTriangleTask :: Triangle -> (Float, Float, Float) -> Bool
-checkTriangleTask triangle (x1, x2, x3) =
-  let (x1', x2', x3') = unknownX triangle
-      x1T = (x1 > (x1' - 1)) && (x1 < (x1' + 1))
-      x2T = (x2 > (x2' - 1)) && (x2 < (x2' + 1))
-      x3T = (x3 > (x3' - 1)) && (x3 < (x3' + 1))
-   in x1T && x2T && x3T
 
 genTriangleTask :: StdGen -> Triangle
 genTriangleTask g0 =
@@ -43,6 +35,10 @@ genTriangleTask g0 =
 
       sideRange = (3.0, 15.0)
       angleRange = (20.0, 100.0)
+
+      getS :: Float -> Float -> Float -> Float
+      getS a' b' c' = sqrt (p * (p-a') * (p-b') * (p-c'))
+        where p = (a' + b' + c') / 2
 
       go :: StdGen -> (Triangle, StdGen)
       go g = case typ of
@@ -60,7 +56,7 @@ genTriangleTask g0 =
                       al' = toDeg $ acos $ (b' * b' + c' * c' - a' * a') / (2 * b' * c')
                       bl' = toDeg $ acos $ (a' * a' + c' * c' - b' * b') / (2 * a' * c')
                       cl' = toDeg $ acos $ (a' * a' + b' * b' - c' * c') / (2 * a' * b')
-                   in (Triangle a' b' c' 0 0 0 0 (al', bl', cl'), g4)
+                   in (Triangle a' b' c' al' bl' cl' (getS a' b' c'), g4)
                 else go g4
         ----------------------------------------------------------------
         -- 1. AAA  (all angles known → find sides)
@@ -75,7 +71,7 @@ genTriangleTask g0 =
                   let (a', g4) = rnd sideRange g3 -- pick one side randomly
                       b' = a' * sin (toRad bl') / sin (toRad al')
                       c' = a' * sin (toRad cl') / sin (toRad al')
-                   in (Triangle 0 0 0 al' bl' cl' 0 (a', b', c'), g4)
+                   in (Triangle a' b' c' al' bl' cl' (getS a' b' c'), g4)
                 else go g3
         ----------------------------------------------------------------
         -- 2. SAS  (two sides + included angle)
@@ -91,7 +87,7 @@ genTriangleTask g0 =
               -- remaining angles
               al' = toDeg $ acos $ (b' * b' + c' * c' - a' * a') / (2 * b' * c')
               bl' = 180 - al' - cl'
-           in (Triangle a' b' 0 0 0 cl' 0 (c', al', bl'), g4)
+           in (Triangle a' b' c' al' bl' cl' (getS a' b' c'), g4)
         ----------------------------------------------------------------
         -- 3. AAS / ASA  (side + two angles)
         ----------------------------------------------------------------
@@ -104,12 +100,93 @@ genTriangleTask g0 =
                 then
                   let b' = a' * sin (toRad bl') / sin (toRad al')
                       c' = a' * sin (toRad cl') / sin (toRad al')
-                   in (Triangle a' 0 0 al' bl' 0 0 (cl', b', c'), g4)
+                   in (Triangle a' b' c' al' bl' cl' (getS a' b' c'), g4)
                 else go g4
         _ -> go g1
 
       (tri, _) = go g1
    in tri
+
+
+triangleTaskToString :: Triangle -> Int -> String
+triangleTaskToString t n = case n of
+  ------------------------------------------------------------------
+  -- 1. SSS → find angles
+  ------------------------------------------------------------------
+  1 -> mkSSS "angles"
+  ------------------------------------------------------------------
+  -- 2. AAA + one side → find other sides
+  ------------------------------------------------------------------
+  2 -> "Given a triangle with angles α = " ++ show (rnd' $ al t) ++
+       "°, β = " ++ show (rnd' $ bl t) ++
+       "°, γ = " ++ show (rnd' $ cl t) ++
+       " and side a = " ++ show (rnd' $ a t) ++
+       ", find the remaining sides b and c."
+  ------------------------------------------------------------------
+  -- 3. SAS → find the third side
+  ------------------------------------------------------------------
+  3 -> "Given a triangle with sides a = " ++ show (rnd' $ a t) ++
+       ", b = " ++ show (rnd' $ b t) ++
+       " and the included angle γ = " ++ show (rnd' $ cl t) ++
+       "°, find side c."
+  ------------------------------------------------------------------
+  -- 4. SAS → find the remaining angles
+  ------------------------------------------------------------------
+  4 -> "Given a triangle with sides a = " ++ show (rnd' $ a t) ++
+       ", b = " ++ show (rnd' $ b t) ++
+       " and the included angle γ = " ++ show (rnd' $ cl t) ++
+       "°, find angles α and β."
+  ------------------------------------------------------------------
+  -- 5. AAS / ASA → find the remaining sides
+  ------------------------------------------------------------------
+  5 -> "Given a triangle with side a = " ++ show (rnd' $ a t) ++
+       ", angle α = " ++ show (rnd' $ al t) ++
+       "° and angle β = " ++ show (rnd' $ bl t) ++
+       "°, find sides b and c."
+  ------------------------------------------------------------------
+  -- 6. Find the area (Heron's formula) given three sides
+  ------------------------------------------------------------------
+  6 -> mkSSS "area"
+  ------------------------------------------------------------------
+  -- 7. Given two sides and a non-included angle (SSA ambiguous case)
+  ------------------------------------------------------------------
+  7 -> "Given a triangle with side a = " ++ show (rnd' $ a t) ++
+       ", side b = " ++ show (rnd' $ b t) ++
+       " and angle α = " ++ show (rnd' $ al t) ++
+       "°, find the remaining elements (consider possible ambiguity)."
+  ------------------------------------------------------------------
+  -- 8. Given all three sides, find the largest angle
+  ------------------------------------------------------------------
+  8 -> "Given a triangle with sides a = " ++ show (rnd' $ a t) ++
+       ", b = " ++ show (rnd' $ b t) ++
+       ", c = " ++ show (rnd' $ c t) ++
+       ", find the largest angle."
+  ------------------------------------------------------------------
+  -- 9. Given area and two sides, find the included angle
+  ------------------------------------------------------------------
+  9 -> "Given a triangle with area S = " ++ show (rnd' $ s t) ++
+       ", side a = " ++ show (rnd' $ a t) ++
+       " and side b = " ++ show (rnd' $ b t) ++
+       ", find the included angle γ."
+  ------------------------------------------------------------------
+  -- 10. Given three angles, find the ratio of the sides
+  ------------------------------------------------------------------
+  10 -> "Given a triangle with angles α = " ++ show (rnd' $ al t) ++
+        "°, β = " ++ show (rnd' $ bl t) ++
+        "°, γ = " ++ show (rnd' $ cl t) ++
+        ", find the ratio of the sides a : b : c."
+  _ -> error "unknown triangle task template"
+  where
+    -- округление до 1 знака после запятой (как обычно в школьных задачах)
+    rnd' :: Float -> Float
+    rnd' = realToFrac . roundTo 1 . realToFrac
+
+    mkSSS what =
+      "Given a triangle with sides a = " ++ show (rnd' $ a t) ++
+      ", b = " ++ show (rnd' $ b t) ++
+      ", c = " ++ show (rnd' $ c t) ++
+      ", find the " ++ what ++ "."
+
 
 -- Circle
 
