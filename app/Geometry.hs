@@ -29,7 +29,7 @@ toDeg :: Float -> Float
 toDeg x = x * 180 / pi
 
 
-genTriangleTask :: StdGen -> Triangle
+genTriangleTask :: StdGen -> (Triangle, StdGen)
 genTriangleTask g0 =
   let (typ, g1) = randomR (0 :: Int, 3) g0
 
@@ -104,8 +104,8 @@ genTriangleTask g0 =
                 else go g4
         _ -> go g1
 
-      (tri, _) = go g1
-   in tri
+      (tri, gFinal) = go g1
+  in (tri, gFinal)
 
 
 triangleTaskToString :: Triangle -> Int -> String
@@ -197,12 +197,12 @@ data Circle = Circle
   }
   deriving (Show)
 
-genCircleTask :: StdGen -> (Integer, Integer) -> Float -> Circle
+genCircleTask :: StdGen -> (Integer, Integer) -> Float -> (Circle, StdGen)
 genCircleTask g rRange pi' =
-  let (r, _) = randomR rRange g
-      area' = pi' * ((fromInteger r) ^ 2)
-      lengthC' = 2 * pi' * (fromInteger r)
-   in Circle r area' lengthC'
+  let (r, g') = randomR rRange g
+      area'   = pi' * (fromInteger r ^ 2)
+      lengthC' = 2 * pi' * fromInteger r
+  in (Circle r area' lengthC', g')
 
 circleTaskToString :: Circle -> Int -> String
 circleTaskToString c n = case n of
