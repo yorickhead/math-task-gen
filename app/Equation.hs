@@ -1,8 +1,9 @@
-module Equation ( genOneRootEq 
-                  , genSecondRootEq
-                  , equationToTask) where  
+module Equation ( genOneRootEq
+                , genSecondRootEq
+                , genEquationTask
+                , equationToStr) where
 
-import System.Random                    
+import System.Random
 import Data.Ratio ((%), numerator, denominator)
 
 data Equation
@@ -20,41 +21,41 @@ data Equation
       }
   deriving (Show)
 
-genOneRootEq :: StdGen -> Integer -> Integer -> Integer -> Integer -> Equation    
-genOneRootEq g maxK maxB minK minB =
-  let 
+genOneRootEq :: StdGen -> Integer -> Integer -> Integer -> Integer -> (Equation, StdGen)
+genOneRootEq g minK maxK minB maxB =
+  let
     (k', g1) = randomR (minK, maxK) g
-    
+
     candidates = [y | y <- [minB..maxB], k' /= 0, mod (negate y) k' == 0]
-    (b', _) = case candidates of
-                [] -> error "нет подходящих кандидатов"
-                xs -> let (i, g') = randomR (0, length xs - 1) g1
-                      in (xs !! i, g')
-    
+    (b', g2) = case candidates of
+                 [] -> error "нет подходящих кандидатов"
+                 xs -> let (i, g') = randomR (0, length xs - 1) g1
+                       in (xs !! i, g')
+
     x' = (negate b') `div` k'
   in
-    OneRoot k' b' x'
+    (OneRoot k' b' x', g2)
 
-genSRootWithoutRootEq :: StdGen -> Integer -> Integer -> Integer -> Integer -> Equation
-genSRootWithoutRootEq g coeffA coeffB maxA maxB = 
+genSRootWithoutRootEq :: StdGen -> Integer -> Integer -> Integer -> Integer -> (Equation, StdGen)
+genSRootWithoutRootEq g coeffA coeffB maxA maxB =
   let
     bound = max (abs maxA) (abs maxB)
     candidates = [cVal | cVal <- [negate (bound * bound) .. bound * bound]
                        , (coeffB*coeffB) - (4 * coeffA * cVal) < 0]
-    (c', _) = case candidates of
-                [] -> error "нет подходящих кандидатов"
-                xs -> let (i, g') = randomR (0, length xs - 1) g
-                      in (xs !! i, g')
+    (c', g') = case candidates of
+                 [] -> error "нет подходящих кандидатов"
+                 xs -> let (i, g'') = randomR (0, length xs - 1) g
+                       in (xs !! i, g'')
   in
-    TwoRoot coeffA coeffB c' Nothing Nothing
+    (TwoRoot coeffA coeffB c' Nothing Nothing, g')
 
-genSRootWithOneRootEq :: Integer -> Integer -> Equation
-genSRootWithOneRootEq coeffA coeffB =
-  let 
+genSRootWithOneRootEq :: StdGen -> Integer -> Integer -> (Equation, StdGen)
+genSRootWithOneRootEq g coeffA coeffB =
+  let
     c'  = (coeffB * coeffB) `div` (4 * coeffA)
     x1' = fromIntegral (negate coeffB) / fromIntegral (2 * coeffA)
   in
-    TwoRoot coeffA coeffB c' (Just x1') Nothing 
+    (TwoRoot coeffA coeffB c' (Just x1') Nothing, g)
 
 niceDens :: [Integer]
 niceDens = [1, 2, 4, 5, 8, 10, 16, 20, 25]
@@ -72,9 +73,9 @@ genSRootWithTwoRootEq
   -> (Integer, Integer)          -- a
   -> (Integer, Integer)          -- b
   -> (Integer, Integer)          -- c
-  -> Equation
+  -> (Equation, StdGen)
 genSRootWithTwoRootEq g0 maxAbsRoot (minA, maxA) (minB, maxB) (minC, maxC) =
-  go g0 100  
+  go g0 100
   where
     go _ 0 = error "не удалось найти уравнение с заданными ограничениями"
     go g attempts =
@@ -95,14 +96,13 @@ genSRootWithTwoRootEq g0 maxAbsRoot (minA, maxA) (minB, maxB) (minC, maxC) =
           if a0 < 0 then (-a0, -b0, -c0) else (a0, b0, c0)
 
         inRange x (lo, hi) = x >= lo && x <= hi
-
       in
         if inRange a (minA, maxA)
            && inRange b (minB, maxB)
            && inRange c (minC, maxC)
            && a /= 0
         then
-          TwoRoot a b c (Just $ fromRational r1) (Just $ fromRational r2)
+          (TwoRoot a b c (Just $ fromRational r1) (Just $ fromRational r2), g2)
         else
           go g2 (attempts - 1)
 
@@ -112,23 +112,54 @@ genSecondRootEq
   -> (Integer, Integer)          -- a
   -> (Integer, Integer)          -- b
   -> (Integer, Integer)          -- c
-  -> Equation
+  -> (Equation, StdGen)
 genSecondRootEq g maxAbsRoot (minA, maxA) (minB, maxB) (minC, maxC) =
-  let 
+  let
     (a', g1) = randomR (minA, maxA) g
     (b', g2) = randomR (minB, maxB) g1
     (haveX, g3) = randomR (0, 7) g2 :: (Int, StdGen)
   in
     case haveX of
       0 -> genSRootWithoutRootEq g3 a' b' maxA maxB
-      1 -> genSRootWithOneRootEq maxA maxB
+      1 -> genSRootWithOneRootEq g3 a' b'
       _ -> genSRootWithTwoRootEq g3 maxAbsRoot (minA, maxA) (minB, maxB) (minC, maxC)
 
 getS :: Integer -> String
-getS x' 
+getS x'
       | x' > 0 = "+ " ++ (show x')
       | x' < 0 = "- " ++ (show . abs $ x')
       | otherwise = []
 
-equationToTask :: Equation -> String
-equationToTask eq = (show . a $ eq) ++ "x^2 " ++ (getS . b $ eq) ++ "x " ++ (getS . c $ eq)
+equationToStr :: Equation -> String
+equationToStr (OneRoot k b _) =
+  let kStr = case k of
+               1  -> "x"
+               -1 -> "-x"
+               _  -> show k ++ "x"
+      bStr = getS b
+  in kStr ++ (if null bStr then "" else " " ++ bStr) ++ " = 0"
+
+equationToStr (TwoRoot a b c _ _) =
+  let aStr = case a of
+               1  -> "x²"
+               -1 -> "-x²"
+               _  -> show a ++ "x²"
+
+      bStr = case b of
+               0  -> ""
+               1  -> "+ x"
+               -1 -> "- x"
+               _  -> getS b ++ "x"
+
+      cStr = getS c
+  in aStr
+     ++ (if null bStr then "" else " " ++ bStr)
+     ++ (if null cStr then "" else " " ++ cStr)
+     ++ " = 0"
+
+genEquationTask :: StdGen -> Int -> (Equation, StdGen)
+genEquationTask g n =
+  case n of
+    1 -> genOneRootEq g (-10) 10 (-10) 10
+    2 -> genSecondRootEq g 20 (-20, 20) (-20, 20) (-60, 60)
+    _ -> error "unknown eq type"
